@@ -53,7 +53,7 @@ If your project has to work with both v4 and v5 for a while, prefer the names th
     * - Bytes as the value of a ``uint8`` array, e.g. ``obj.values = b"\x01\x02"`` for ``uint8 values[2];`` |bug|
       - A list, e.g. ``obj.values = [1, 2]`` or ``list(b"\x01\x02")``, see `Writing doesn't convert values`_
     * - ``hexdump(data, None, 0, "", "string")``
-     - ``hexdump(data, output="string")`` (keyword arguments)
+      - ``hexdump(data, output="string")`` (keyword arguments)
 
 To find the remaining deprecated names, run your tests with deprecation warnings turned into errors:
 
