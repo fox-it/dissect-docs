@@ -84,7 +84,7 @@ All you need to do is instantiate a new cstruct instance and load some structure
 
 By default, all structures are compiled into classes that provide optimised performance. You can disable this by passing a ``compiled=False``
 keyword argument to the ``.load()`` call. You can inspect the resulting source code by accessing the source attribute of the
-structure: ``print(c_parser.some_struct._read.__source__)`` or ``print(c_parser.some_struct._write_.__source__)``.
+structure: ``print(c_parser.some_struct._read.__source__)`` or ``print(c_parser.some_struct._write.__source__)``.
 
 Features
 --------
@@ -360,7 +360,7 @@ To read all remaining data in the provided buffer/stream, you can use the magic 
 Converting to dicts and JSON
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``asdict()`` returns the field values of a structure or union as a dict, like ``dataclasses.asdict()``. The method ``_asdict()`` does the same, like ``namedtuple``. Nested structures and unions become dicts and arrays become lists. Other values are returned as they are, so enum members stay enum members and pointers are not dereferenced.
+``asdict()`` returns the field values of a structure or union as a dict, like ``dataclasses.asdict()``. Nested structures and unions become dicts and arrays become lists. Other values are returned as they are, so enum members stay enum members and pointers are not dereferenced.
 
 ``asjson()`` returns the same values as a JSON string. Bytes are encoded as base64 strings, and enum and flag members and pointers as numbers. To encode structures as part of other data, use ``JSONEncoder`` with ``json.dumps()``.
 
@@ -387,7 +387,6 @@ Converting to dicts and JSON
 
     entry = c.entry(b"\x01test\x01\x00\x00\x00\x02\x00\x00\x00")
     assert asdict(entry) == {"type": c.Type.FILE, "name": b"test", "sizes": [1, 2]}
-    assert entry._asdict() == asdict(entry)
     assert asjson(entry) == '{"type": 1, "name": "dGVzdA==", "sizes": [1, 2]}'
     assert json.dumps({"entries": [entry]}, cls=JSONEncoder) == f'{{"entries": [{asjson(entry)}]}}'
 

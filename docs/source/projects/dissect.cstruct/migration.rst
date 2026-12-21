@@ -524,7 +524,7 @@ e.g. ``cs.header(values=b"\x01\x02").values`` and ``cs.uint8[2](b"\x01\x02")`` a
       - kept as it is
       - ``ValueError``, more bytes than the field needs
 
-The README has the full rules, in the section "Creating values".
+The :ref:`project page <projects/dissect.cstruct/index:Creating values>` has the full rules.
 
 
 Behaviour changes and bug fixes
@@ -585,7 +585,7 @@ You don't need these to upgrade, but they can replace code you wrote yourself:
       header = Header(b"MZ\x00\x00\x02\x00\x00\x00\x01\x02")
       header.data  # [1, 2]
 
-  See the README for bit fields, pointers, unions and more.
+  See :ref:`projects/dissect.cstruct/index:Declarative structure definitions` for bit fields, pointers, unions and more.
 
 - ``asdict(obj)`` and ``asjson(obj)`` convert a structure to a dict or a JSON string, and ``JSONEncoder`` encodes
   structures inside other data with ``json.dumps()``.
