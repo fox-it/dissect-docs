@@ -31,28 +31,28 @@ Supporting both versions
 If your project has to work with both v4 and v5 for a while, prefer the names that exist in both:
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - Instead of
-     - Use (works in v4 and v5)
-   * - ``from dissect.cstruct.utils import dumpstruct, hexdump``
-     - ``from dissect.cstruct import dumpstruct, hexdump``
-   * - ``from dissect.cstruct.exceptions import ParserError``
-     - ``from dissect.cstruct import ParserError``
-       (also ``Error``, ``ResolveError`` and ``NullPointerDereference``)
-   * - ``cls.size``
-     - ``len(cls)``
-   * - ``cls.fields``
-     - ``cls.__fields__`` (a list of fields in both versions)
-   * - ``obj.dumps()``, ``obj.write(fh)``
-     - ``cls.dumps(obj)``, ``cls.write(fh, obj)``
-   * - ``cs.char(0x41)`` |bug|
-     - ``b"A"``
-   * - A ``str`` for a ``char`` field, e.g. ``name="abcd"`` |bug|
-     - ``name=b"abcd"``
-   * - Bytes as the value of a ``uint8`` array, e.g. ``obj.values = b"\x01\x02"`` for ``uint8 values[2];`` |bug|
-     - A list, e.g. ``obj.values = [1, 2]`` or ``list(b"\x01\x02")``, see `Writing doesn't convert values`_
-   * - ``hexdump(data, None, 0, "", "string")``
+    * - Instead of
+      - Use (works in v4 and v5)
+    * - ``from dissect.cstruct.utils import dumpstruct, hexdump``
+      - ``from dissect.cstruct import dumpstruct, hexdump``
+    * - ``from dissect.cstruct.exceptions import ParserError``
+      - ``from dissect.cstruct import ParserError``
+        (also ``Error``, ``ResolveError`` and ``NullPointerDereference``)
+    * - ``cls.size``
+      - ``len(cls)``
+    * - ``cls.fields``
+      - ``cls.__fields__`` (a list of fields in both versions)
+    * - ``obj.dumps()``, ``obj.write(fh)``
+      - ``cls.dumps(obj)``, ``cls.write(fh, obj)``
+    * - ``cs.char(0x41)`` |bug|
+      - ``b"A"``
+    * - A ``str`` for a ``char`` field, e.g. ``name="abcd"`` |bug|
+      - ``name=b"abcd"``
+    * - Bytes as the value of a ``uint8`` array, e.g. ``obj.values = b"\x01\x02"`` for ``uint8 values[2];`` |bug|
+      - A list, e.g. ``obj.values = [1, 2]`` or ``list(b"\x01\x02")``, see `Writing doesn't convert values`_
+    * - ``hexdump(data, None, 0, "", "string")``
      - ``hexdump(data, output="string")`` (keyword arguments)
 
 To find the remaining deprecated names, run your tests with deprecation warnings turned into errors:
@@ -107,6 +107,7 @@ Lookups (``$name = {...}``) are removed
 v4 supported lookup tables in definitions, available as ``cs.lookups``:
 
 .. code-block:: c
+    :force:
 
     #define TYPE_FILE 1
     $type_names = {'TYPE_FILE': 'file'}
@@ -123,26 +124,26 @@ Errors that v4 raised later, or not at all
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - Definition
-     - v4
-     - v5
-   * - An invalid expression, e.g. ``char a[n +];``
-     - loads, raises ``ExpressionParserError`` on every read
-     - ``ParserError`` during ``load``
-   * - A constant that can't be calculated, e.g. ``#define X (1/0)``
-     - ``ZeroDivisionError``
-     - ``ParserError``
-   * - A bit field of a type that isn't an integer, ``char``, ``wchar``, enum or flag, e.g. ``float a:4;``
-     - loads, gives wrong values when read or written
-     - ``DefinitionError``
-   * - A syntax error, e.g. a missing ``;``
-     - often a confusing ``ResolveError``
-     - ``ParserError`` with the line
-   * - A missing comma between enum or flag members, e.g. ``ABS = 0xfff1`` and ``COMMON = 0xfff2`` on two lines
-     - loads
-     - ``ParserError: Unmatched token: '='``
+    * - Definition
+      - v4
+      - v5
+    * - An invalid expression, e.g. ``char a[n +];``
+      - loads, raises ``ExpressionParserError`` on every read
+      - ``ParserError`` during ``load``
+    * - A constant that can't be calculated, e.g. ``#define X (1/0)``
+      - ``ZeroDivisionError``
+      - ``ParserError``
+    * - A bit field of a type that isn't an integer, ``char``, ``wchar``, enum or flag, e.g. ``float a:4;``
+      - loads, gives wrong values when read or written
+      - ``DefinitionError``
+    * - A syntax error, e.g. a missing ``;``
+      - often a confusing ``ResolveError``
+      - ``ParserError`` with the line
+    * - A missing comma between enum or flag members, e.g. ``ABS = 0xfff1`` and ``COMMON = 0xfff2`` on two lines
+      - loads
+      - ``ParserError: Unmatched token: '='``
 
 Escape sequences in a definition in Python code
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -176,29 +177,29 @@ that doesn't fit in the rest of its storage unit starts a new one. Some structur
 different size than in v4, so check ``len()`` of your structures after upgrading.
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - Definition or value
-     - v4
-     - v5
-   * - Types with the same size but a different sign, e.g. ``uint32 a:4; int32 b:4;``
-     - a storage unit for each type, 8 bytes
-     - one storage unit, 4 bytes
-   * - A bit field that doesn't fit in the rest of its storage unit, e.g. ``uint8 a:4; uint8 b:6;``
-     - ``ValueError: Straddled bit fields are unsupported``
-     - a new storage unit for ``b``, 2 bytes
-   * - A signed bit field, e.g. ``int8 a:4`` with the bits ``1111``
-     - reads ``15``, and writing ``-1`` also sets the bits of the fields next to it |bug|
-     - reads ``-1``, and writes ``-1`` as ``1111``
-   * - A value that doesn't fit, e.g. ``0x1f`` for ``uint8 a:4``
-     - also sets the bits of the fields next to it |bug|
-     - ``WriteError``
-   * - A bit field in a union, e.g. ``union { int8 a:4; uint8 b; }`` with the byte ``0x9e``
-     - ``a`` is ``-98``, the whole byte |bug|
-     - ``a`` is ``-2``, the first 4 bits
-   * - Native endianness (``@`` or ``=``) on a little-endian system
-     - read and written differently than with ``<`` |bug|
-     - the byte order of the system, like integers
+    * - Definition or value
+      - v4
+      - v5
+    * - Types with the same size but a different sign, e.g. ``uint32 a:4; int32 b:4;``
+      - a storage unit for each type, 8 bytes
+      - one storage unit, 4 bytes
+    * - A bit field that doesn't fit in the rest of its storage unit, e.g. ``uint8 a:4; uint8 b:6;``
+      - ``ValueError: Straddled bit fields are unsupported``
+      - a new storage unit for ``b``, 2 bytes
+    * - A signed bit field, e.g. ``int8 a:4`` with the bits ``1111``
+      - reads ``15``, and writing ``-1`` also sets the bits of the fields next to it |bug|
+      - reads ``-1``, and writes ``-1`` as ``1111``
+    * - A value that doesn't fit, e.g. ``0x1f`` for ``uint8 a:4``
+      - also sets the bits of the fields next to it |bug|
+      - ``WriteError``
+    * - A bit field in a union, e.g. ``union { int8 a:4; uint8 b; }`` with the byte ``0x9e``
+      - ``a`` is ``-98``, the whole byte |bug|
+      - ``a`` is ``-2``, the first 4 bits
+    * - Native endianness (``@`` or ``=``) on a little-endian system
+      - read and written differently than with ``<`` |bug|
+      - the byte order of the system, like integers
 
 A bit field of a type that isn't an integer, ``char``, ``wchar``, enum or flag raises a ``DefinitionError``, see
 above. ``BitBuffer`` is no longer used, see `Deprecated attributes`_.
@@ -260,16 +261,16 @@ Modules
 ^^^^^^^
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - v4
-     - v5
-   * - ``dissect.cstruct.utils``
-     - ``dissect.cstruct.util`` (``pack``, ``unpack``, ``p8``, ``u32``, ``swap`` and so on)
-   * - ``dissect.cstruct.utils.dumpstruct``, ``dissect.cstruct.utils.hexdump``
-     - ``dissect.cstruct.dump.dumpstruct``, ``dissect.cstruct.dump.hexdump``
-   * - ``dissect.cstruct.exceptions``
-     - ``dissect.cstruct.exception``
+    * - v4
+      - v5
+    * - ``dissect.cstruct.utils``
+      - ``dissect.cstruct.util`` (``pack``, ``unpack``, ``p8``, ``u32``, ``swap`` and so on)
+    * - ``dissect.cstruct.utils.dumpstruct``, ``dissect.cstruct.utils.hexdump``
+      - ``dissect.cstruct.dump.dumpstruct``, ``dissect.cstruct.dump.hexdump``
+    * - ``dissect.cstruct.exceptions``
+      - ``dissect.cstruct.exception``
 
 Everything that ``dissect.cstruct`` itself exports in v4 is still exported in v5, so
 ``from dissect.cstruct import ...`` doesn't need to change.
@@ -278,23 +279,23 @@ Functions and attributes
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - v4
-     - v5
-   * - ``compiler.compile(cls)``, ``compiler.Compiler().compile(cls)``
-     - ``compiler.compile_structure(cls)``
-   * - ``cs.lookups``
-     - removed, see `Lookups ($name = {...}) are removed`_
-   * - ``union._buf``, ``union._endian`` (internal attributes of a union instance)
-     - ``union.__buf__``, ``union.__endian__``
-   * - ``hexdump()`` accepted positional arguments after ``data``, e.g. ``hexdump(data, None, 0x10)``
-     - keyword arguments only, e.g. ``hexdump(data, offset=0x10)``. Positional arguments raise a ``TypeError``.
-   * - ``dumpstruct(obj, data, offset, color, output)``
-     - ``dumpstruct(obj, data, offset, color, autoskip, output)``, so pass ``output`` as a keyword, e.g.
-       ``dumpstruct(obj, color=False, output="string")``. A positional ``output`` such as
-       ``dumpstruct(obj, None, 0, False, "string")`` is taken as ``autoskip`` without an error, and the result is
-       printed instead of returned.
+    * - v4
+      - v5
+    * - ``compiler.compile(cls)``, ``compiler.Compiler().compile(cls)``
+      - ``compiler.compile_structure(cls)``
+    * - ``cs.lookups``
+      - removed, see `Lookups ($name = {...}) are removed`_
+    * - ``union._buf``, ``union._endian`` (internal attributes of a union instance)
+      - ``union.__buf__``, ``union.__endian__``
+    * - ``hexdump()`` accepted positional arguments after ``data``, e.g. ``hexdump(data, None, 0x10)``
+      - keyword arguments only, e.g. ``hexdump(data, offset=0x10)``. Positional arguments raise a ``TypeError``.
+    * - ``dumpstruct(obj, data, offset, color, output)``
+      - ``dumpstruct(obj, data, offset, color, autoskip, output)``, so pass ``output`` as a keyword, e.g.
+        ``dumpstruct(obj, color=False, output="string")``. A positional ``output`` such as
+        ``dumpstruct(obj, None, 0, False, "string")`` is taken as ``autoskip`` without an error, and the result is
+        printed instead of returned.
 
 Exceptions
 ^^^^^^^^^^
@@ -313,50 +314,50 @@ Most attributes of types are renamed to dunder names, so they can't clash with t
 The old names still work in v5, but give a ``DeprecationWarning``. They will be removed in v5.2.
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - v4
-     - v5
-     - Works in v4 and v5
-   * - ``cls.cs``
-     - ``cls.__cs__``
-     -
-   * - ``cls.size``
-     - ``cls.__size__``, ``len(cls)``, ``sizeof(cls)``
-     - ``len(cls)``
-   * - ``cls.dynamic``
-     - ``cls.__dynamic__``
-     -
-   * - ``cls.alignment``
-     - ``cls.__alignment__``
-     -
-   * - ``cls.ArrayType``
-     - ``cls.__ArrayType__``
-     -
-   * - ``cls.signed`` (integer and LEB128 types)
-     - ``cls.__signed__``
-     -
-   * - ``cls.packchar`` (packed types such as ``uint8`` and ``float``)
-     - ``cls.__fmt__``
-     -
-   * - ``array.type``
-     - ``array.__type__``
-     -
-   * - ``array.num_entries``
-     - ``array.__num_entries__``
-     -
-   * - ``array.null_terminated``
-     - ``array.__null_terminated__``
-     -
-   * - ``struct.fields``
-     - ``struct.__members__``
-     - ``struct.__fields__`` (a list instead of a dict)
-   * - ``struct.lookup``
-     - ``struct.__lookup__``
-     -
-   * - ``cs.typedefs``
-     - ``cs.types``
-     -
+    * - v4
+      - v5
+      - Works in v4 and v5
+    * - ``cls.cs``
+      - ``cls.__cs__``
+      -
+    * - ``cls.size``
+      - ``cls.__size__``, ``len(cls)``, ``sizeof(cls)``
+      - ``len(cls)``
+    * - ``cls.dynamic``
+      - ``cls.__dynamic__``
+      -
+    * - ``cls.alignment``
+      - ``cls.__alignment__``
+      -
+    * - ``cls.ArrayType``
+      - ``cls.__ArrayType__``
+      -
+    * - ``cls.signed`` (integer and LEB128 types)
+      - ``cls.__signed__``
+      -
+    * - ``cls.packchar`` (packed types such as ``uint8`` and ``float``)
+      - ``cls.__fmt__``
+      -
+    * - ``array.type``
+      - ``array.__type__``
+      -
+    * - ``array.num_entries``
+      - ``array.__num_entries__``
+      -
+    * - ``array.null_terminated``
+      - ``array.__null_terminated__``
+      -
+    * - ``struct.fields``
+      - ``struct.__members__``
+      - ``struct.__fields__`` (a list instead of a dict)
+    * - ``struct.lookup``
+      - ``struct.__lookup__``
+      -
+    * - ``cs.typedefs``
+      - ``cs.types``
+      -
 
 ``cls`` is any type, ``array`` an array type such as ``cs.uint8[4]`` and ``struct`` a structure or union type.
 
@@ -366,20 +367,20 @@ and raises a ``ResolveError`` for an unknown name.
 These methods and classes are deprecated too:
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - v4
-     - v5
-     - Works in v4 and v5
-   * - ``obj.dumps()``
-     - ``dumps(obj)`` or ``cls.dumps(obj)``
-     - ``cls.dumps(obj)``
-   * - ``obj.write(fh)``
-     - ``cls.write(fh, obj)``
-     - ``cls.write(fh, obj)``
-   * - ``BitBuffer``
-     - none, structures and unions read and write their bit fields themselves
-     -
+    * - v4
+      - v5
+      - Works in v4 and v5
+    * - ``obj.dumps()``
+      - ``dumps(obj)`` or ``cls.dumps(obj)``
+      - ``cls.dumps(obj)``
+    * - ``obj.write(fh)``
+      - ``cls.write(fh, obj)``
+      - ``cls.write(fh, obj)``
+    * - ``BitBuffer``
+      - none, structures and unions read and write their bit fields themselves
+      -
 
 ``dumps`` can be imported from ``dissect.cstruct``.
 
@@ -414,33 +415,33 @@ v5 raises its own errors for the problems that normal use of dissect.cstruct can
 wrong data:
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - Situation
-     - v4
-     - v5
-   * - A value that doesn't fit its type, e.g. ``70000`` for a ``uint16``
-     - ``struct.error``
-     - ``WriteError``, with the ``struct.error`` as its cause
-   * - A value that is longer than its static array, e.g. ``"a😀"`` for ``wchar s[2]``, because a surrogate pair
-       such as an emoji takes two entries
-     - written as is, moving the fields after it |bug|
-     - ``WriteError``
-   * - More than one character for a ``char`` or ``wchar``
-     - written as is, moving the fields after it |bug|
-     - ``WriteError``
-   * - Writing an object that misses a field
-     - writes the default value |bug|
-     - ``WriteError``
-   * - ``write()`` to an object that isn't a stream
-     - ``AttributeError`` |bug|
-     - ``TypeError``
-   * - Arithmetic errors in expressions while reading, e.g. a division by zero
-     - ``ZeroDivisionError``
-     - ``ReadError``
-   * - Not enough data for a ``wchar`` array
-     - built-in ``EOFError`` without a message
-     - ``dissect.cstruct.EOFError``, e.g. ``Read 3 bytes, but expected 4``
+    * - Situation
+      - v4
+      - v5
+    * - A value that doesn't fit its type, e.g. ``70000`` for a ``uint16``
+      - ``struct.error``
+      - ``WriteError``, with the ``struct.error`` as its cause
+    * - A value that is longer than its static array, e.g. ``"a😀"`` for ``wchar s[2]``, because a surrogate pair
+        such as an emoji takes two entries
+      - written as is, moving the fields after it |bug|
+      - ``WriteError``
+    * - More than one character for a ``char`` or ``wchar``
+      - written as is, moving the fields after it |bug|
+      - ``WriteError``
+    * - Writing an object that misses a field
+      - writes the default value |bug|
+      - ``WriteError``
+    * - ``write()`` to an object that isn't a stream
+      - ``AttributeError`` |bug|
+      - ``TypeError``
+    * - Arithmetic errors in expressions while reading, e.g. a division by zero
+      - ``ZeroDivisionError``
+      - ``ReadError``
+    * - Not enough data for a ``wchar`` array
+      - built-in ``EOFError`` without a message
+      - ``dissect.cstruct.EOFError``, e.g. ``Read 3 bytes, but expected 4``
 
 If your code catches ``struct.error`` when writing, catch ``WriteError`` instead. To catch both in a project that
 supports both versions, use ``except (struct.error, ValueError)``.
@@ -505,23 +506,23 @@ converts the values of its fields in the same way, so a field gets the same valu
 e.g. ``cs.header(values=b"\x01\x02").values`` and ``cs.uint8[2](b"\x01\x02")`` are both ``[1, 2]``:
 
 .. list-table::
-   :header-rows: 1
+    :header-rows: 1
 
-   * - Value
-     - v4
-     - v5
-   * - ``cs.header(values=b"\x01\x02").values`` with ``uint8 values[2];``
-     - ``b"\x01\x02"``, kept as it is
-     - ``[1, 2]``, parsed
-   * - ``cs.uint8[4]([1])``
-     - ``[1]``
-     - ``[1, 0, 0, 0]``, padded with default values
-   * - ``cs.uint8[2]([1, 2, 3])``
-     - ``[1, 2, 3]``, written as it is, moving the fields after it
-     - ``ValueError``
-   * - ``cs.header(values=b"\x01\x02\x03")``
-     - kept as it is
-     - ``ValueError``, more bytes than the field needs
+    * - Value
+      - v4
+      - v5
+    * - ``cs.header(values=b"\x01\x02").values`` with ``uint8 values[2];``
+      - ``b"\x01\x02"``, kept as it is
+      - ``[1, 2]``, parsed
+    * - ``cs.uint8[4]([1])``
+      - ``[1]``
+      - ``[1, 0, 0, 0]``, padded with default values
+    * - ``cs.uint8[2]([1, 2, 3])``
+      - ``[1, 2, 3]``, written as it is, moving the fields after it
+      - ``ValueError``
+    * - ``cs.header(values=b"\x01\x02\x03")``
+      - kept as it is
+      - ``ValueError``, more bytes than the field needs
 
 The README has the full rules, in the section "Creating values".
 
