@@ -6,7 +6,7 @@ It's written for v4.7, the latest v4 release. If you use an older v4 release, al
 
 Most v4 code keeps working. In short:
 
-- Some definitions that loaded in v4 now raise an error during ``load``, see `Definitions`_.
+- Some definitions that loaded in v4 now raise an error during ``load``, and a few builtin types changed size, see `Definitions`_.
 - Bit fields are laid out like MSVC does, and signed bit fields are signed, see `Bit fields`_.
 - Values aren't converted when they're written, and ``char`` doesn't accept a ``str`` anymore, see
   `Creating and writing values`_.
@@ -101,6 +101,33 @@ Add ``typedef``, or give the structure the name. Both work in v4 and v5:
 This also applies to more than one name, e.g. ``struct a { ... } b, c;`` defined ``a``, ``b`` and ``c`` in v4,
 and only ``a`` in v5.
 
+Definitions that give a different result
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+These load in both versions without an error, so check if your definitions use them:
+
+.. list-table::
+    :header-rows: 1
+
+    * - Definition
+      - v4
+      - v5
+    * - The types ``u8`` and ``u16``
+      - 8 and 16 bytes, like ``uint64`` and ``uint128``
+      - 1 and 2 bytes, like ``uint8`` and ``uint16``
+    * - A field and a constant with the same name, e.g. ``#define n 3`` and ``struct s { uint8 n; char d[n]; };``
+      - ``d`` has 3 entries, the value of the constant
+      - ``d`` has as many entries as the value of the field
+    * - A pointer as the first name of a ``typedef``, e.g. ``typedef struct { ... } *PA, A;``
+      - ``PA`` is the structure |bug|
+      - ``PA`` is a pointer to the structure
+    * - A number in quotes, e.g. ``#define A "10"``
+      - the number ``10``
+      - the string ``"10"``
+
+The types ``u1``, ``u2`` and ``u4`` are removed, so using them raises a ``ResolveError``. Use names such as ``uint8`` and
+``uint64``, which are the same in v4 and v5.
+
 Lookups (``$name = {...}``) are removed
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -138,12 +165,24 @@ Errors that v4 raised later, or not at all
     * - A bit field of a type that isn't an integer, ``char``, ``wchar``, enum or flag, e.g. ``float a:4;``
       - loads, gives wrong values when read or written
       - ``DefinitionError``
-    * - A syntax error, e.g. a missing ``;``
-      - often a confusing ``ResolveError``
+    * - A missing ``;`` after a structure
+      - loads
       - ``ParserError`` with the line
     * - A missing comma between enum or flag members, e.g. ``ABS = 0xfff1`` and ``COMMON = 0xfff2`` on two lines
       - loads
       - ``ParserError: Unmatched token: '='``
+    * - An enum or flag without members, e.g. ``enum e { };``
+      - loads, raises a ``TypeError`` if a structure uses it
+      - ``ParserError``
+    * - Nested structures with the same name, e.g. ``struct inner { ... } a;`` in two structures
+      - loads
+      - ``DefinitionError: Duplicate type: inner``
+    * - ``#elif`` after an ``#ifdef`` that is false
+      - loads, but always leaves out that branch |bug|
+      - ``LexerError``
+    * - An invalid escape sequence in a string, e.g. ``#define P "C:\Users"``
+      - loads, keeps the text with the quotes
+      - ``ParserError``
 
 Escape sequences in a definition in Python code
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -287,6 +326,11 @@ Functions and attributes
       - ``compiler.compile_structure(cls)``
     * - ``cs.lookups``
       - removed, see `Lookups ($name = {...}) are removed`_
+    * - ``cs.load(cdef, deftype)``, ``cs.loadfile(path, deftype)``, ``cstruct.DEF_CSTYLE``, ``cstruct.DEF_LEGACY``
+      - removed, there is only one parser. Use ``cs.load(cdef)`` and ``cs.loadfile(path)``.
+    * - ``cs.copy``, ``cs.cdef``, ``cs.types``, ``cs.add_const`` and ``cs.del_const`` for a structure or constant with that name
+      - an attribute of the ``cstruct`` instance. Use ``cs.resolve("copy")`` for a type and ``cs.consts["copy"]`` for a
+        constant.
     * - ``union._buf``, ``union._endian`` (internal attributes of a union instance)
       - ``union.__buf__``, ``union.__endian__``
     * - ``hexdump()`` accepted positional arguments after ``data``, e.g. ``hexdump(data, None, 0x10)``
@@ -301,8 +345,8 @@ Exceptions
 ^^^^^^^^^^
 
 - ``ArraySizeError`` is removed. A value that is longer than its static array raises a ``WriteError``.
-- ``ExpressionTokenizerError`` is removed. An invalid expression raises an ``ExpressionParserError``,
-  or a ``LexerError`` while loading a definition.
+- ``ExpressionTokenizerError`` is removed. An invalid expression raises an ``ExpressionParserError``. In a definition,
+  it raises a ``ParserError``, or a ``LexerError`` for a character that isn't supported.
 
 See `Errors`_ for the new hierarchy.
 
@@ -360,6 +404,10 @@ The old names still work in v5, but give a ``DeprecationWarning``. They will be 
       -
 
 ``cls`` is any type, ``array`` an array type such as ``cs.uint8[4]`` and ``struct`` a structure or union type.
+
+The old names can only be read. Setting one, e.g. ``cls.size = 8``, doesn't raise an error, but doesn't change the type
+either. Set ``cls.__size__`` instead. ``cs.typedefs`` can't be set, and its values are always types. In v4 they could also
+be names, e.g. ``cs.typedefs["DWORD"]`` was ``"uint32"``.
 
 To look up a type by name, use ``cs.resolve(name)`` instead of ``cs.typedefs`` or ``cs.types``. It works in v4 and v5,
 and raises a ``ResolveError`` for an unknown name.
@@ -441,7 +489,7 @@ wrong data:
       - ``ReadError``
     * - Not enough data for a ``wchar`` array
       - built-in ``EOFError`` without a message
-      - ``dissect.cstruct.EOFError``, e.g. ``Read 3 bytes, but expected 4``
+      - ``dissect.cstruct.exception.EOFError``, e.g. ``Read 3 bytes, but expected 4``
 
 If your code catches ``struct.error`` when writing, catch ``WriteError`` instead. To catch both in a project that
 supports both versions, use ``except (struct.error, ValueError)``.
@@ -543,6 +591,20 @@ Behaviour changes and bug fixes
   as an attribute. In v4, an array of a fixed-size type, e.g. ``uint16 values[4]``, raised an ``ArraySizeError``,
   and an array of a dynamic-size type, e.g. ``uleb128 values[4]``, wrote only the given entries and moved the fields
   after it |bug|.
+- The padding of an aligned structure (``load(..., align=True)``) is relative to the start of the structure. In v4, the
+  padding after a dynamic field and at the end was relative to the position in the file. This only makes a
+  difference for structures that don't start at a multiple of their alignment. E.g. at offset 1 of a file, a structure
+  of 8 bytes took up 7 bytes, so the next entry of an array was read from the wrong offset.
+
+  If the records in a file do start at a multiple of e.g. 8, move to the next record yourself, which works in v4 and v5:
+
+  .. code-block:: python
+
+      fh.seek(-fh.tell() & 7, io.SEEK_CUR)
+
+- A structure with more than one ``_`` field only keeps the value of the last one. The others are written as null bytes,
+  e.g. ``uint8 _; uint8 a; uint8 _;`` writes ``01 02 03`` as ``00 02 03``. In v4, all of them were written with the value
+  of the last one, ``03 02 03`` |bug|.
 - ``cls.write()`` returns the number of bytes written, including padding and bit fields. In v4 it could return
   less, e.g. ``5`` for a 12-byte aligned structure with bit fields |bug|.
 
@@ -664,9 +726,18 @@ You don't need these to upgrade, but they can replace code you wrote yourself:
   Enum and flag members of a copy compare and hash equal to those of the original, and are instances of the
   original enum: ``c2.Color.RED == cs.Color.RED`` and ``isinstance(c2.Color.RED, cs.Color)`` are ``True``. They
   are separate objects, though, so ``c2.Color.RED is cs.Color.RED`` is ``False``, and the copied enum isn't a
-  subclass of the original.
+  subclass of the original. A copied structure is a subclass of the original structure.
 
   In v4, ``copy.copy(cs)`` raised a ``RecursionError``.
+
+- Definitions support more of C:
+
+  - More than one name in a declaration, e.g. ``uint8 *a, b[2];``.
+  - Enums that are defined in a structure, ``typedef enum { RED } Color;`` and fields such as ``enum color a;``.
+  - Integer types that end with ``int``, e.g. ``unsigned long int``.
+  - Character constants in expressions, e.g. ``enum { A = 'a' };`` gives ``A`` the value 97.
+  - ``__attribute__((packed))`` and ``__attribute__((aligned(n)))`` on structures. They change the layout with
+    ``align=True``.
 
 - ``sizeof`` and ``offsetof`` in expressions accept a type name, e.g. ``sizeof(struct header *[4])``.
 - ``sizeof(cls)`` and ``offsetof(cls, "field")`` can be imported from ``dissect.cstruct``, e.g.
@@ -675,17 +746,3 @@ You don't need these to upgrade, but they can replace code you wrote yourself:
   replaces the deprecated ``obj.dumps()``. ``bytes(obj)`` still only gives the bytes of structures and unions, like
   in v4.
 - On Python 3.12 and newer, structures and unions support the buffer protocol, so e.g. ``fh.write(obj)`` works.
-
-  For aligned structures (``load(..., align=True)``), ``fh.write(obj)`` and ``bytes(obj)`` align the fields as if the
-  structure starts at offset 0, because they don't know where in the file it's written. Reading aligns on the
-  position in the file. So if a structure starts at an offset that isn't a multiple of its alignment, write it with
-  ``cls.write(fh, obj)``, which aligns on the position in the file like reading does:
-
-  .. code-block:: python
-
-      cs = cstruct().load("struct entry { uint8 len; char name[len]; uint32 value; };", align=True)
-      obj = cs.entry(len=1, name=b"x", value=2)
-
-      fh.seek(1)                  # the entry starts at offset 1, which isn't a multiple of 4
-      cs.entry.write(fh, obj)     # reads back as value=2
-      # fh.write(obj)             # reads back as value=0x200
