@@ -16,6 +16,9 @@ Most v4 code keeps working. In short:
   see `Deprecated attributes`_.
 - Errors are raised for invalid definitions and values that v4 accepted, and the exceptions have a new hierarchy,
   see `Errors`_.
+- ``cstruct-stubgen`` generates more accurate stubs, so generate your ``.pyi`` files again. This overwrites the
+  files, so add back any functions and classes that you added by hand, see
+  :ref:`projects/dissect.cstruct/index:cstruct-stubgen`.
 
 v5 also fixes many bugs and cases of undefined behaviour, so it does what you'd expect where v4 silently gave wrong
 results. Code that relied on such behaviour, often without noticing, needs to change. The v4 behaviour that was a bug
